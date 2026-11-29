@@ -64,7 +64,15 @@
   .sq.on { background: #9fcbad; } .sq.today { box-shadow: 0 0 0 2px var(--coral); background: #fff; } .sq.today.on { background: var(--green); }
   .stk { font-size: 12px; color: var(--sub); text-align: right; padding-left: 4px; }
   .scroll { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
-  .scroll.today { max-height: 272px; } .scroll.todo { max-height: 236px; }
+  .pager { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: 0 -16px; align-items: flex-start; transition: height .2s; }
+  .pager::-webkit-scrollbar { display: none; }
+  .page { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; padding: 0 16px; box-sizing: border-box; }
+  .scroll.today { max-height: 272px; }
+  .dhead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .dhead .label { margin-bottom: 0; }
+  .dots { display: flex; gap: 5px; }
+  .dots span { width: 6px; height: 6px; border-radius: 3px; background: var(--line); transition: all .2s; }
+  .dots span.on { width: 16px; background: var(--coral); } .scroll.todo { max-height: 236px; }
   .scroll.fade { -webkit-mask-image: linear-gradient(#000 82%, transparent); mask-image: linear-gradient(#000 82%, transparent); }
   .scroll.fade.end { -webkit-mask-image: none; mask-image: none; }
   .empty { color: var(--muted); font-size: 14px; padding: 4px 0; }
@@ -176,15 +184,38 @@ function render(d) {
         (x.daysLeft === 0 ? 'Today' : x.daysLeft === 1 ? 'Tomorrow' : 'In ' + x.daysLeft + ' days') + '</span></div>';
     }))
     .concat(past.map(function (e) { return evRow(e, true); })));
-  html += '<div class="card"><div class="label">Today<b>' + upcoming.length + ' left</b></div>' +
-    (todayRows.length ? '<div class="scroll today">' + todayRows.join('') + '</div>' : '<div class="empty">Nothing scheduled today</div>') +
+  var pages = [{ label: 'Today', count: upcoming.length + ' left', body: (todayRows.length ? '<div class="scroll today" data-k="d0">' + todayRows.join('') + '</div>' : '<div class="empty">Nothing scheduled today</div>') +
     (now.getHours() >= 18 && d.tomorrowFirst ? '<div class="ts" style="font-size:13px;color:var(--sub);margin-top:4px"><b style="color:var(--coral)">Tomorrow</b> ' +
-      (d.tomorrowFirst.allDay ? '' : timeOf(d.tomorrowFirst.start) + ' · ') + esc(tidy(d.tomorrowFirst.title)) + '</div>' : '') + '</div>';
+      (d.tomorrowFirst.allDay ? '' : timeOf(d.tomorrowFirst.start) + ' · ') + esc(tidy(d.tomorrowFirst.title)) + '</div>' : '') }];
+
+  // the next 7 days: swipe left on the card to see them
+  var week = d.week || {};
+  Object.keys(week).sort().forEach(function (key, n) {
+    var day = week[key], rows = [];
+    var wk = day.workout;
+    if (wk && !wk.rest) rows.push('<div class="item"><div class="chip green"><i class="ti ti-run"></i></div><div class="body"><div class="tt" style="white-space:normal">' +
+      esc(wk.items.map(function (i) { return i.label; }).join(' + ')) + '</div><div class="ts">Workout' + (wk.items[0] && wk.items[0].detail ? ' · ' + esc(wk.items[0].detail) : '') + '</div></div></div>');
+    (day.events || []).forEach(function (e) {
+      if (e.deadline) rows.push('<div class="item"><div class="chip red"><i class="ti ti-file-text"></i></div><div class="body"><div class="tt">' + esc(tidy(e.title)) +
+        '</div><div class="ts">Deadline' + (e.allDay ? '' : ' · ' + timeOf(e.start)) + '</div></div></div>');
+      else rows.push(evRow(e, false));
+    });
+    (d.todos || []).forEach(function (x) {
+      if (!x.done && x.due === key) rows.push('<div class="item"><div class="chip green"><i class="ti ti-checkbox"></i></div><div class="body"><div class="tt">' + esc(x.task) + '</div><div class="ts">To do</div></div></div>');
+    });
+    var dt = new Date(key + 'T12:00:00+08:00');
+    pages.push({ label: n === 0 ? 'Tomorrow' : dt.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }),
+      count: rows.length ? rows.length + (rows.length === 1 ? ' item' : ' items') : '',
+      body: rows.length ? '<div class="scroll today" data-k="d' + (n + 1) + '">' + rows.join('') + '</div>' : '<div class="empty">Nothing planned' + (wk && wk.rest ? ' · rest day' : '') + '</div>' });
+  });
+  html += '<div class="card"><div class="dhead"><div class="label" id="dlabel"></div><div class="dots" id="dots">' +
+    pages.map(function (_, i) { return '<span' + (i === 0 ? ' class="on"' : '') + '></span>'; }).join('') + '</div></div>' +
+    '<div class="pager" id="pager">' + pages.map(function (pg) { return '<div class="page">' + pg.body + '</div>'; }).join('') + '</div></div>';
 
   // to do
   var td = d.todos || [], openN = td.filter(function (x) { return !x.done; }).length;
   html += '<div class="card"><div class="label">To do<b>' + (openN ? openN + ' open' : 'all done') + '</b></div>' +
-    (td.length ? '<div class="scroll todo">' + td.map(function (x) {
+    (td.length ? '<div class="scroll todo" data-k="todo">' + td.map(function (x) {
       var due = x.daysLeft == null ? '' : x.daysLeft < 0 ? '<span class="neg">overdue</span>' : x.daysLeft === 0 ? '<span class="neg">today</span>' :
         x.daysLeft === 1 ? '<span style="color:var(--amber)">tomorrow</span>' : dayLabel(x.due);
       return '<div class="trow' + (x.done ? ' done' : '') + '" data-tap="todo" data-row="' + x.row + '"><span class="cb">' + (x.done ? '<i class="ti ti-check"></i>' : '') +
@@ -208,14 +239,35 @@ function render(d) {
 
   html += '<div class="foot" id="foot">Updated ' + new Date(d.generated || Date.now()).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) +
     ' · <span data-tap="refresh">refresh</span> · <span data-tap="reset">change link</span></div>';
-  var keep = {}; document.querySelectorAll('.scroll').forEach(function (el) { keep[el.className.split(' ')[1]] = el.scrollTop; });
+  var keep = {}; document.querySelectorAll('.scroll').forEach(function (el) { keep[el.dataset.k] = el.scrollTop; });
+  var oldPager = $('pager'), keepPage = oldPager ? Math.round(oldPager.scrollLeft / oldPager.clientWidth) : 0;
   $('app').innerHTML = html;
+  setupPager(pages, keepPage);
   // fade the bottom edge while there is more to scroll; keep the scroll position after a tick
   document.querySelectorAll('.scroll').forEach(function (el) {
-    var key = el.className.split(' ')[1]; if (keep[key]) el.scrollTop = keep[key];
+    var key = el.dataset.k; if (keep[key]) el.scrollTop = keep[key];
     function f() { var more = el.scrollHeight - el.clientHeight > 4; el.classList.toggle('fade', more); el.classList.toggle('end', el.scrollTop + el.clientHeight >= el.scrollHeight - 4); }
     el.addEventListener('scroll', f, { passive: true }); f();
   });
+}
+
+/* ---------- day pager: swipe the Today card sideways to see the coming days ---------- */
+var pagerTimer = null;
+function setupPager(pages, start) {
+  var pager = $('pager'); if (!pager) return;
+  var dots = $('dots').children, label = $('dlabel'), cur = -1;
+  function show(i) {
+    i = Math.max(0, Math.min(pages.length - 1, i));
+    if (i === cur) return; cur = i;
+    label.innerHTML = esc(pages[i].label) + (pages[i].count ? '<b>' + esc(pages[i].count) + '</b>' : '');
+    for (var j = 0; j < dots.length; j++) dots[j].className = j === i ? 'on' : '';
+    pager.style.height = pager.children[i].offsetHeight + 'px';  // card shrinks or grows to fit that day
+    clearTimeout(pagerTimer);
+    if (i > 0) pagerTimer = setTimeout(function () { pager.scrollTo({ left: 0, behavior: 'smooth' }); }, 60000); // back to today after a minute
+  }
+  pager.addEventListener('scroll', function () { show(Math.round(pager.scrollLeft / pager.clientWidth)); }, { passive: true });
+  if (start) pager.scrollLeft = start * pager.clientWidth;
+  show(start || 0);
 }
 
 /* ---------- ticking: update the screen straight away, then save to the sheet ---------- */
