@@ -55,14 +55,18 @@
   .trow.done .tn { text-decoration: line-through; color: var(--muted); }
   .td { font-size: 13px; color: var(--sub); white-space: nowrap; }
   .neg { color: var(--red); }
-  .hrow { display: grid; grid-template-columns: minmax(0, 1fr) repeat(7, 26px) 40px; gap: 5px; align-items: center; }
-  .hdays { font-size: 11px; color: var(--muted); text-align: center; margin-bottom: 2px; }
+  .hgrid { display: grid; grid-template-columns: max-content repeat(7, minmax(0, 1fr)) max-content; column-gap: 5px; row-gap: 10px; align-items: center; }
+  .hrow { display: contents; }
+  .hdays span { font-size: 11px; color: var(--muted); text-align: center; margin-bottom: -4px; }
   .hdays .tdy { color: var(--coral); font-weight: 600; }
-  .hab { padding: 6px 0; }
-  .hn { font-size: 15px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .sq { width: 22px; height: 22px; border-radius: 6px; background: var(--soft); justify-self: center; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 13px; }
+  .hn { font-size: 15px; font-weight: 500; white-space: nowrap; padding-right: 4px; }
+  .sq { width: 100%; max-width: 24px; aspect-ratio: 1; border-radius: 5px; background: var(--soft); justify-self: center; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 13px; }
   .sq.on { background: #9fcbad; } .sq.today { box-shadow: 0 0 0 2px var(--coral); background: #fff; } .sq.today.on { background: var(--green); }
-  .stk { font-size: 12px; color: var(--sub); text-align: right; }
+  .stk { font-size: 12px; color: var(--sub); text-align: right; padding-left: 4px; }
+  .scroll { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  .scroll.today { max-height: 272px; } .scroll.todo { max-height: 236px; }
+  .scroll.fade { -webkit-mask-image: linear-gradient(#000 82%, transparent); mask-image: linear-gradient(#000 82%, transparent); }
+  .scroll.fade.end { -webkit-mask-image: none; mask-image: none; }
   .empty { color: var(--muted); font-size: 14px; padding: 4px 0; }
   .foot { text-align: center; font-size: 12px; color: var(--muted); margin-top: 6px; }
   .foot span { text-decoration: underline; }
@@ -146,13 +150,13 @@ function render(d) {
     (w ? '<div class="wx"><i class="ti ' + (w.rainFrom ? 'ti-cloud-rain' : /clear/i.test(w.sky) ? 'ti-sun' : 'ti-cloud') + '"></i><b>' + w.temp + '°</b>' +
       (w.rainFrom ? ' rain ' + esc(w.rainFrom) : '') + '</div>' : '') + '</div>';
 
-  // workout
-  var wo = d.workout;
+  // workout (shown as the first row of Today)
+  var wo = d.workout, woRow = '';
   if (wo) {
     var title = wo.rest ? 'Rest day' : wo.items.map(function (i) { return i.label; }).join(' + ');
     var sub = wo.rest ? (wo.next ? 'Next ' + wo.next.when + ' · ' + wo.next.label : 'Workout') : 'Workout' + (wo.items[0] && wo.items[0].detail ? ' · ' + wo.items[0].detail : '');
-    html += '<div class="wo' + (wo.rest ? ' rest' : '') + '"><div class="chip ' + (wo.rest ? 'grey' : 'green') + '"><i class="ti ' + (wo.rest ? 'ti-moon' : 'ti-run') + '"></i></div>' +
-      '<div style="min-width:0"><div class="s">' + esc(title) + '</div><div class="k">' + esc(sub) + '</div></div></div>';
+    woRow = '<div class="item"><div class="chip ' + (wo.rest ? 'grey' : 'green') + '"><i class="ti ' + (wo.rest ? 'ti-moon' : 'ti-run') + '"></i></div>' +
+      '<div class="body"><div class="tt" style="white-space:normal">' + esc(title) + '</div><div class="ts">' + esc(sub) + '</div></div></div>';
   }
 
   // today
@@ -165,27 +169,27 @@ function render(d) {
       '</div><div class="ts">' + (e.kind === 'partner' ? 'Her · ' : '') + (e.allDay ? 'All day' : timeOf(e.start) + ' – ' + timeOf(e.end)) + '</div></div></div>';
   }
   var dl = d.deadlines || [];
-  var todayRows = upcoming.map(function (e) { return evRow(e, false); })
+  var todayRows = (woRow ? [woRow] : []).concat(upcoming.map(function (e) { return evRow(e, false); })
     .concat(dl.map(function (x) {
       return '<div class="item"><div class="chip red"><i class="ti ti-file-text"></i></div><div class="body"><div class="tt">' + esc(tidy(x.title)) +
         '</div><div class="ts">Deadline</div></div><span class="pill ' + (x.daysLeft <= 1 ? 'red' : 'amber') + '">' +
         (x.daysLeft === 0 ? 'Today' : x.daysLeft === 1 ? 'Tomorrow' : 'In ' + x.daysLeft + ' days') + '</span></div>';
     }))
-    .concat(past.map(function (e) { return evRow(e, true); }));
+    .concat(past.map(function (e) { return evRow(e, true); })));
   html += '<div class="card"><div class="label">Today<b>' + upcoming.length + ' left</b></div>' +
-    (todayRows.length ? todayRows.join('') : '<div class="empty">Nothing scheduled today</div>') +
+    (todayRows.length ? '<div class="scroll today">' + todayRows.join('') + '</div>' : '<div class="empty">Nothing scheduled today</div>') +
     (now.getHours() >= 18 && d.tomorrowFirst ? '<div class="ts" style="font-size:13px;color:var(--sub);margin-top:4px"><b style="color:var(--coral)">Tomorrow</b> ' +
       (d.tomorrowFirst.allDay ? '' : timeOf(d.tomorrowFirst.start) + ' · ') + esc(tidy(d.tomorrowFirst.title)) + '</div>' : '') + '</div>';
 
   // to do
   var td = d.todos || [], openN = td.filter(function (x) { return !x.done; }).length;
   html += '<div class="card"><div class="label">To do<b>' + (openN ? openN + ' open' : 'all done') + '</b></div>' +
-    (td.length ? td.map(function (x) {
+    (td.length ? '<div class="scroll todo">' + td.map(function (x) {
       var due = x.daysLeft == null ? '' : x.daysLeft < 0 ? '<span class="neg">overdue</span>' : x.daysLeft === 0 ? '<span class="neg">today</span>' :
         x.daysLeft === 1 ? '<span style="color:var(--amber)">tomorrow</span>' : dayLabel(x.due);
       return '<div class="trow' + (x.done ? ' done' : '') + '" data-tap="todo" data-row="' + x.row + '"><span class="cb">' + (x.done ? '<i class="ti ti-check"></i>' : '') +
         '</span><span class="tn">' + esc(x.task) + '</span><span class="td">' + due + '</span></div>';
-    }).join('') : '<div class="empty">Nothing to do. Tell Claude to add something.</div>') + '</div>';
+    }).join('') + '</div>' : '<div class="empty">Nothing to do. Tell Claude to add something.</div>') + '</div>';
 
   // habits
   var hb = d.habits || [];
@@ -194,17 +198,24 @@ function render(d) {
     heads += '<span class="' + (i === 0 ? 'tdy' : '') + '">' + (i === 0 ? '●' : new Date(t - i * DAY).toLocaleDateString('en-GB', { weekday: 'narrow' })) + '</span>';
   }
   html += '<div class="card"><div class="label">Habits<b>' + hb.filter(function (h) { return h.done; }).length + '/' + hb.length + '</b></div>' +
-    '<div class="hrow hdays">' + heads + '<span style="text-align:right">Streak</span></div>' +
+    '<div class="hgrid"><div class="hrow hdays">' + heads + '<span style="text-align:right">Streak</span></div>' +
     hb.map(function (h) {
       var hist = (h.hist || []).slice(-7); while (hist.length < 7) hist.unshift(false); hist[6] = h.done;
       return '<div class="hrow hab" data-tap="habit" data-h="' + esc(h.name) + '"><span class="hn">' + esc(h.name) + '</span>' +
         hist.map(function (on, j) { return '<span class="sq' + (on ? ' on' : '') + (j === 6 ? ' today' : '') + '">' + (on && j === 6 ? '<i class="ti ti-check"></i>' : '') + '</span>'; }).join('') +
         '<span class="stk">' + (h.streak ? h.streak + 'd' : '–') + '</span></div>';
-    }).join('') + '</div>';
+    }).join('') + '</div></div>';
 
   html += '<div class="foot" id="foot">Updated ' + new Date(d.generated || Date.now()).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) +
     ' · <span data-tap="refresh">refresh</span> · <span data-tap="reset">change link</span></div>';
+  var keep = {}; document.querySelectorAll('.scroll').forEach(function (el) { keep[el.className.split(' ')[1]] = el.scrollTop; });
   $('app').innerHTML = html;
+  // fade the bottom edge while there is more to scroll; keep the scroll position after a tick
+  document.querySelectorAll('.scroll').forEach(function (el) {
+    var key = el.className.split(' ')[1]; if (keep[key]) el.scrollTop = keep[key];
+    function f() { var more = el.scrollHeight - el.clientHeight > 4; el.classList.toggle('fade', more); el.classList.toggle('end', el.scrollTop + el.clientHeight >= el.scrollHeight - 4); }
+    el.addEventListener('scroll', f, { passive: true }); f();
+  });
 }
 
 /* ---------- ticking: update the screen straight away, then save to the sheet ---------- */
