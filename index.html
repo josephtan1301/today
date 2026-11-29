@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f2f3f0">
+<title>Today</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f2f3f0; --card: #ffffff; --line: #e9eae6; --soft: #f6f7f4;
+    --text: #1d2420; --sub: #6e7570; --muted: #a6aba7;
+    --coral: #e07a67; --coral-soft: #fbe9e5;
+    --green: #4f9a68; --green-soft: #e8f3eb; --red: #d6604f; --red-soft: #fbe8e4;
+    --amber: #d39a2c; --amber-soft: #fbf1de; --blue: #5a62d2; --blue-soft: #eceefb; --pink: #d0567f; --pink-soft: #fbe9f0;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { background: var(--bg); color: var(--text); font-family: "Inter", system-ui, sans-serif; -webkit-font-smoothing: antialiased;
+    padding: calc(16px + env(safe-area-inset-top)) 14px calc(28px + env(safe-area-inset-bottom)); user-select: none; }
+  .top { display: flex; align-items: flex-end; justify-content: space-between; margin: 4px 4px 14px; }
+  .day { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; }
+  .date { font-size: 15px; color: var(--sub); margin-top: 2px; }
+  .wx { display: flex; align-items: center; gap: 6px; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 7px 12px; font-size: 14px; white-space: nowrap; }
+  .wx i { font-size: 17px; color: var(--sub); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; margin-bottom: 12px; }
+  .label { font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--sub); background: var(--soft);
+    border-radius: 8px; padding: 4px 9px; display: inline-flex; gap: 6px; margin-bottom: 8px; }
+  .label b { color: var(--coral); font-weight: 600; }
+  .chip { width: 38px; height: 38px; border-radius: 11px; display: flex; align-items: center; justify-content: center; font-size: 19px; flex: none; }
+  .chip.green { background: var(--green-soft); color: var(--green); } .chip.red { background: var(--red-soft); color: var(--red); }
+  .chip.amber { background: var(--amber-soft); color: var(--amber); } .chip.blue { background: var(--blue-soft); color: var(--blue); }
+  .chip.pink { background: var(--pink-soft); color: var(--pink); } .chip.grey { background: #eceeeb; color: var(--muted); }
+  .wo { display: flex; align-items: center; gap: 12px; background: var(--green-soft); border-radius: 16px; padding: 12px 14px; margin-bottom: 12px; }
+  .wo.rest { background: var(--card); border: 1px solid var(--line); }
+  .wo .chip { background: #fff; }
+  .wo .s { font-size: 17px; font-weight: 600; }
+  .wo .k { font-size: 13px; color: var(--sub); margin-top: 1px; }
+  .item { display: flex; align-items: center; gap: 12px; padding: 8px 0; }
+  .item .body { flex: 1; min-width: 0; }
+  .item .tt { font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item .ts { font-size: 13px; color: var(--sub); margin-top: 1px; }
+  .item.past { opacity: 0.45; }
+  .pill { font-size: 13px; padding: 5px 9px; border-radius: 9px; white-space: nowrap; }
+  .pill.red { background: var(--red-soft); color: var(--red); } .pill.amber { background: var(--amber-soft); color: #9a6d12; }
+  .trow { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+  .trow:last-child { border-bottom: 0; }
+  .cb { width: 24px; height: 24px; border-radius: 7px; border: 2px solid var(--muted); flex: none; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 15px; }
+  .trow.done .cb { background: var(--green); border-color: var(--green); }
+  .tn { flex: 1; min-width: 0; font-size: 16px; }
+  .trow.done .tn { text-decoration: line-through; color: var(--muted); }
+  .td { font-size: 13px; color: var(--sub); white-space: nowrap; }
+  .neg { color: var(--red); }
+  .hrow { display: grid; grid-template-columns: minmax(0, 1fr) repeat(7, 26px) 40px; gap: 5px; align-items: center; }
+  .hdays { font-size: 11px; color: var(--muted); text-align: center; margin-bottom: 2px; }
+  .hdays .tdy { color: var(--coral); font-weight: 600; }
+  .hab { padding: 6px 0; }
+  .hn { font-size: 15px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sq { width: 22px; height: 22px; border-radius: 6px; background: var(--soft); justify-self: center; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 13px; }
+  .sq.on { background: #9fcbad; } .sq.today { box-shadow: 0 0 0 2px var(--coral); background: #fff; } .sq.today.on { background: var(--green); }
+  .stk { font-size: 12px; color: var(--sub); text-align: right; }
+  .empty { color: var(--muted); font-size: 14px; padding: 4px 0; }
+  .foot { text-align: center; font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .foot span { text-decoration: underline; }
+  .setup { max-width: 420px; margin: 40px auto; }
+  .setup h1 { font-size: 24px; font-weight: 600; margin-bottom: 8px; }
+  .setup p { color: var(--sub); font-size: 15px; line-height: 1.5; margin-bottom: 14px; }
+  .setup textarea { width: 100%; height: 96px; border: 1px solid var(--line); border-radius: 12px; padding: 10px; font: inherit; font-size: 14px; resize: none; user-select: text; }
+  .btn { display: block; width: 100%; margin-top: 12px; background: #2e3d39; color: #fff; border: 0; border-radius: 12px; padding: 13px; font: inherit; font-size: 16px; font-weight: 600; }
+  .err { color: var(--red); font-size: 14px; margin-top: 8px; min-height: 18px; }
+  [data-tap] { cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+var STORE = 'dashboard-link';
+var DAY = 86400000;
+var DATA = null, busy = false;
+
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function tidy(s) { return String(s).replace(/\s+is due$/i, ''); }
+function timeOf(iso) { return new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false }); }
+function dayLabel(d) { return new Date(d + 'T12:00:00+08:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }); }
+
+/* ---------- the link to your dashboard is kept only on this phone, never in the public code ---------- */
+function getLink() { try { return localStorage.getItem(STORE); } catch (e) { return null; } }
+function setLink(v) { try { localStorage.setItem(STORE, v); } catch (e) {} }
+function api(params) {
+  var link = getLink();
+  var url = new URL(link);
+  Object.keys(params).forEach(function (k) { url.searchParams.set(k, params[k]); });
+  return fetch(url.toString(), { redirect: 'follow' }).then(function (r) { return r.json(); });
+}
+
+function showSetup(msg) {
+  $('app').innerHTML = '<div class="setup"><h1>Connect your dashboard</h1>' +
+    '<p>Paste your dashboard link: the same one the tablet uses, ending in <b>?k=</b> and your secret key. It’s saved on this phone only.</p>' +
+    '<textarea id="link" placeholder="https://script.google.com/macros/s/…/exec?k=…"></textarea>' +
+    '<button class="btn" id="save">Connect</button><div class="err" id="err">' + (msg || '') + '</div></div>';
+  $('save').onclick = function () {
+    var v = $('link').value.trim().replace(/\/u\/\d+\//, '/'); // drop the multi-account part Google sometimes adds
+    var ok = false;
+    try { var u = new URL(v); ok = /script\.google\.com$/.test(u.hostname) && u.searchParams.get('k'); } catch (e) {}
+    if (!ok) { $('err').textContent = 'That doesn’t look like your dashboard link. It should start with https://script.google.com and include ?k='; return; }
+    ['view', 'format', 'api'].forEach(function (p) { var u2 = new URL(v); u2.searchParams.delete(p); v = u2.toString(); });
+    $('err').textContent = 'Checking…';
+    setLink(v);
+    api({ api: 'phone' }).then(function (d) {
+      if (d.error) { $('err').textContent = 'The secret key in that link isn’t right.'; return; }
+      render(d);
+    }).catch(function () { $('err').textContent = 'Couldn’t reach your dashboard. Check the link, and that the latest version is deployed.'; });
+  };
+}
+
+function load() {
+  if (!getLink()) { showSetup(); return; }
+  if (busy) return; busy = true;
+  api({ api: 'phone' }).then(function (d) {
+    busy = false;
+    if (d.error) { showSetup('Your saved link stopped working. Paste it again.'); return; }
+    render(d);
+  }).catch(function () {
+    busy = false;
+    if (DATA) { var f = $('foot'); if (f) f.innerHTML = 'Offline · showing your last update'; }
+    else $('app').innerHTML = '<div class="setup"><h1>Can’t connect</h1><p>Check your internet connection, then tap below.</p><button class="btn" onclick="load()">Try again</button></div>';
+  });
+}
+
+function render(d) {
+  DATA = d;
+  try { localStorage.setItem('dashboard-last', JSON.stringify(d)); } catch (e) {}
+  var now = new Date(), t = Date.now();
+  var html = '';
+
+  // header
+  var w = d.weather;
+  html += '<div class="top"><div><div class="day">' + now.toLocaleDateString('en-GB', { weekday: 'long' }) + '</div>' +
+    '<div class="date">' + now.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }) + '</div></div>' +
+    (w ? '<div class="wx"><i class="ti ' + (w.rainFrom ? 'ti-cloud-rain' : /clear/i.test(w.sky) ? 'ti-sun' : 'ti-cloud') + '"></i><b>' + w.temp + '°</b>' +
+      (w.rainFrom ? ' rain ' + esc(w.rainFrom) : '') + '</div>' : '') + '</div>';
+
+  // workout
+  var wo = d.workout;
+  if (wo) {
+    var title = wo.rest ? 'Rest day' : wo.items.map(function (i) { return i.label; }).join(' + ');
+    var sub = wo.rest ? (wo.next ? 'Next ' + wo.next.when + ' · ' + wo.next.label : 'Workout') : 'Workout' + (wo.items[0] && wo.items[0].detail ? ' · ' + wo.items[0].detail : '');
+    html += '<div class="wo' + (wo.rest ? ' rest' : '') + '"><div class="chip ' + (wo.rest ? 'grey' : 'green') + '"><i class="ti ' + (wo.rest ? 'ti-moon' : 'ti-run') + '"></i></div>' +
+      '<div style="min-width:0"><div class="s">' + esc(title) + '</div><div class="k">' + esc(sub) + '</div></div></div>';
+  }
+
+  // today
+  var evs = d.today || [];
+  var upcoming = evs.filter(function (e) { return e.allDay || new Date(e.end).getTime() >= t; });
+  var past = evs.filter(function (e) { return !(e.allDay || new Date(e.end).getTime() >= t); });
+  function evRow(e, isPast) {
+    var k = e.kind === 'partner' ? ['pink', 'ti-heart'] : e.kind === 'uni' ? ['amber', 'ti-school'] : e.kind === 'holiday' ? ['grey', 'ti-flag'] : ['blue', 'ti-calendar-event'];
+    return '<div class="item' + (isPast ? ' past' : '') + '"><div class="chip ' + k[0] + '"><i class="ti ' + k[1] + '"></i></div><div class="body"><div class="tt">' + esc(tidy(e.title)) +
+      '</div><div class="ts">' + (e.kind === 'partner' ? 'Her · ' : '') + (e.allDay ? 'All day' : timeOf(e.start) + ' – ' + timeOf(e.end)) + '</div></div></div>';
+  }
+  var dl = d.deadlines || [];
+  var todayRows = upcoming.map(function (e) { return evRow(e, false); })
+    .concat(dl.map(function (x) {
+      return '<div class="item"><div class="chip red"><i class="ti ti-file-text"></i></div><div class="body"><div class="tt">' + esc(tidy(x.title)) +
+        '</div><div class="ts">Deadline</div></div><span class="pill ' + (x.daysLeft <= 1 ? 'red' : 'amber') + '">' +
+        (x.daysLeft === 0 ? 'Today' : x.daysLeft === 1 ? 'Tomorrow' : 'In ' + x.daysLeft + ' days') + '</span></div>';
+    }))
+    .concat(past.map(function (e) { return evRow(e, true); }));
+  html += '<div class="card"><div class="label">Today<b>' + upcoming.length + ' left</b></div>' +
+    (todayRows.length ? todayRows.join('') : '<div class="empty">Nothing scheduled today</div>') +
+    (now.getHours() >= 18 && d.tomorrowFirst ? '<div class="ts" style="font-size:13px;color:var(--sub);margin-top:4px"><b style="color:var(--coral)">Tomorrow</b> ' +
+      (d.tomorrowFirst.allDay ? '' : timeOf(d.tomorrowFirst.start) + ' · ') + esc(tidy(d.tomorrowFirst.title)) + '</div>' : '') + '</div>';
+
+  // to do
+  var td = d.todos || [], openN = td.filter(function (x) { return !x.done; }).length;
+  html += '<div class="card"><div class="label">To do<b>' + (openN ? openN + ' open' : 'all done') + '</b></div>' +
+    (td.length ? td.map(function (x) {
+      var due = x.daysLeft == null ? '' : x.daysLeft < 0 ? '<span class="neg">overdue</span>' : x.daysLeft === 0 ? '<span class="neg">today</span>' :
+        x.daysLeft === 1 ? '<span style="color:var(--amber)">tomorrow</span>' : dayLabel(x.due);
+      return '<div class="trow' + (x.done ? ' done' : '') + '" data-tap="todo" data-row="' + x.row + '"><span class="cb">' + (x.done ? '<i class="ti ti-check"></i>' : '') +
+        '</span><span class="tn">' + esc(x.task) + '</span><span class="td">' + due + '</span></div>';
+    }).join('') : '<div class="empty">Nothing to do. Tell Claude to add something.</div>') + '</div>';
+
+  // habits
+  var hb = d.habits || [];
+  var heads = '<span></span>';
+  for (var i = 6; i >= 0; i--) {
+    heads += '<span class="' + (i === 0 ? 'tdy' : '') + '">' + (i === 0 ? '●' : new Date(t - i * DAY).toLocaleDateString('en-GB', { weekday: 'narrow' })) + '</span>';
+  }
+  html += '<div class="card"><div class="label">Habits<b>' + hb.filter(function (h) { return h.done; }).length + '/' + hb.length + '</b></div>' +
+    '<div class="hrow hdays">' + heads + '<span style="text-align:right">Streak</span></div>' +
+    hb.map(function (h) {
+      var hist = (h.hist || []).slice(-7); while (hist.length < 7) hist.unshift(false); hist[6] = h.done;
+      return '<div class="hrow hab" data-tap="habit" data-h="' + esc(h.name) + '"><span class="hn">' + esc(h.name) + '</span>' +
+        hist.map(function (on, j) { return '<span class="sq' + (on ? ' on' : '') + (j === 6 ? ' today' : '') + '">' + (on && j === 6 ? '<i class="ti ti-check"></i>' : '') + '</span>'; }).join('') +
+        '<span class="stk">' + (h.streak ? h.streak + 'd' : '–') + '</span></div>';
+    }).join('') + '</div>';
+
+  html += '<div class="foot" id="foot">Updated ' + new Date(d.generated || Date.now()).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) +
+    ' · <span data-tap="refresh">refresh</span> · <span data-tap="reset">change link</span></div>';
+  $('app').innerHTML = html;
+}
+
+/* ---------- ticking: update the screen straight away, then save to the sheet ---------- */
+document.addEventListener('click', function (ev) {
+  var el = ev.target.closest('[data-tap]');
+  if (!el || !DATA) return;
+  var kind = el.getAttribute('data-tap');
+  if (kind === 'refresh') { var f = $('foot'); if (f) f.firstChild.textContent = 'Refreshing… '; load(); return; }
+  if (kind === 'reset') { if (confirm('Disconnect this phone from your dashboard?')) { try { localStorage.removeItem(STORE); } catch (e) {} showSetup(); } return; }
+  if (navigator.vibrate) navigator.vibrate(10);
+  if (kind === 'todo') {
+    var row = Number(el.getAttribute('data-row'));
+    DATA.todos.forEach(function (x) { if (x.row === row) x.done = !x.done; });
+    render(DATA);
+    api({ api: 'todo', row: row }).then(render).catch(load);
+  }
+  if (kind === 'habit') {
+    var name = el.getAttribute('data-h');
+    DATA.habits.forEach(function (x) { if (x.name === name) { x.done = !x.done; if (x.streak != null) x.streak += x.done ? 1 : -1; if (x.streak < 0) x.streak = 0; } });
+    render(DATA);
+    api({ api: 'habit', name: name }).then(render).catch(load);
+  }
+});
+
+// refresh whenever you come back to the app, and every 5 minutes while it's open
+document.addEventListener('visibilitychange', function () { if (!document.hidden) load(); });
+setInterval(function () { if (!document.hidden) load(); }, 5 * 60 * 1000);
+
+// show the last update instantly while the fresh one loads
+try { var last = JSON.parse(localStorage.getItem('dashboard-last')); if (last && getLink()) render(last); } catch (e) {}
+load();
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+</script>
+</body>
+</html>
