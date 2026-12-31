@@ -27,6 +27,11 @@
   .date { font-size: 15px; color: var(--sub); margin-top: 2px; }
   .wx { display: flex; align-items: center; gap: 6px; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 7px 12px; font-size: 14px; white-space: nowrap; }
   .wx i { font-size: 17px; color: var(--sub); }
+  .tr { display: flex; align-items: center; gap: 8px; }
+  .rf { width: 38px; height: 38px; border-radius: 50%; background: var(--card); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; color: var(--sub); font-size: 19px; flex: 0 0 auto; -webkit-tap-highlight-color: transparent; }
+  .rf:active { background: var(--soft); }
+  .rf.spin i { animation: spin .8s linear infinite; color: var(--coral); }
+  @keyframes spin { to { transform: rotate(360deg); } }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; margin-bottom: 12px; }
   .label { font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--sub); background: var(--soft);
     border-radius: 8px; padding: 4px 9px; display: inline-flex; gap: 6px; margin-bottom: 8px; }
@@ -93,7 +98,8 @@
 <script>
 var STORE = 'dashboard-link';
 var DAY = 86400000;
-var DATA = null, busy = false;
+var DATA = null, busy = false, CURRENT = null;
+function spin(on) { var b = $('rf'); if (b) b.classList.toggle('spin', on); }
 
 function $(id) { return document.getElementById(id); }
 function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -110,6 +116,7 @@ function api(params) {
   Object.keys(params).forEach(function (k) { url.searchParams.set(k, params[k]); });
   // give up after 40 seconds instead of waiting forever, so the app can try again
   var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  if (params.api === 'phone') CURRENT = ctl;
   var timer = setTimeout(function () { if (ctl) ctl.abort(); }, 40000);
   return fetch(url.toString(), { redirect: 'follow', signal: ctl ? ctl.signal : undefined })
     .then(function (r) { return r.text(); })
@@ -140,15 +147,22 @@ function showSetup(msg) {
   };
 }
 
-function load() {
+var LOADING = null;
+function load(force) {
   if (!getLink()) { showSetup(); return; }
-  if (busy) return; busy = true;
+  if (busy && !force) return;
+  if (busy && CURRENT) CURRENT.abort(); // tapping refresh cancels a stuck request and starts again
+  busy = true; spin(true);
+  var mine = {};
+  LOADING = mine;
   api({ api: 'phone' }).then(function (d) {
+    if (LOADING !== mine) return; // a newer refresh took over
     busy = false;
     if (d.error) { showSetup('Your saved link stopped working. Paste it again.'); return; }
     render(d);
   }).catch(function (err) {
-    busy = false;
+    if (LOADING !== mine) return;
+    busy = false; spin(false);
     var why = err && err.message && !/fetch|network/i.test(err.message) ? err.message : 'Check your internet connection.';
     if (DATA) { var f = $('foot'); if (f) f.innerHTML = 'Couldn’t update · ' + esc(why) + ' · <span data-tap="refresh">try again</span>'; }
     else $('app').innerHTML = '<div class="setup"><h1>Can’t connect</h1><p>' + esc(why) + '</p><button class="btn" onclick="load()">Try again</button></div>';
@@ -165,8 +179,9 @@ function render(d) {
   var w = d.weather;
   html += '<div class="top"><div><div class="day">' + now.toLocaleDateString('en-GB', { weekday: 'long' }) + '</div>' +
     '<div class="date">' + now.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }) + '</div></div>' +
-    (w ? '<div class="wx"><i class="ti ' + (w.rainFrom ? 'ti-cloud-rain' : /clear/i.test(w.sky) ? 'ti-sun' : 'ti-cloud') + '"></i><b>' + w.temp + '°</b>' +
-      (w.rainFrom ? ' rain ' + esc(w.rainFrom) : '') + '</div>' : '') + '</div>';
+    '<div class="tr">' + (w ? '<div class="wx"><i class="ti ' + (w.rainFrom ? 'ti-cloud-rain' : /clear/i.test(w.sky) ? 'ti-sun' : 'ti-cloud') + '"></i><b>' + w.temp + '°</b>' +
+      (w.rainFrom ? ' rain ' + esc(w.rainFrom) : '') + '</div>' : '') +
+    '<div class="rf' + (busy ? ' spin' : '') + '" id="rf" data-tap="refresh" role="button" aria-label="Refresh"><i class="ti ti-refresh"></i></div></div></div>';
 
   // workout (shown as the first row of Today)
   var wo = d.workout, woRow = '';
@@ -288,7 +303,7 @@ document.addEventListener('click', function (ev) {
   var el = ev.target.closest('[data-tap]');
   if (!el || !DATA) return;
   var kind = el.getAttribute('data-tap');
-  if (kind === 'refresh') { var f = $('foot'); if (f) f.firstChild.textContent = 'Refreshing… '; load(); return; }
+  if (kind === 'refresh') { if (navigator.vibrate) navigator.vibrate(10); load(true); return; }
   if (kind === 'reset') { if (confirm('Disconnect this phone from your dashboard?')) { try { localStorage.removeItem(STORE); } catch (e) {} showSetup(); } return; }
   if (navigator.vibrate) navigator.vibrate(10);
   if (kind === 'todo') {
