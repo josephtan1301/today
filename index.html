@@ -108,7 +108,16 @@ function api(params) {
   var link = getLink();
   var url = new URL(link);
   Object.keys(params).forEach(function (k) { url.searchParams.set(k, params[k]); });
-  return fetch(url.toString(), { redirect: 'follow' }).then(function (r) { return r.json(); });
+  // give up after 40 seconds instead of waiting forever, so the app can try again
+  var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  var timer = setTimeout(function () { if (ctl) ctl.abort(); }, 40000);
+  return fetch(url.toString(), { redirect: 'follow', signal: ctl ? ctl.signal : undefined })
+    .then(function (r) { return r.text(); })
+    .then(function (t) {
+      clearTimeout(timer);
+      try { return JSON.parse(t); }
+      catch (e) { throw new Error(/<html|<!DOCTYPE/i.test(t) ? 'Google sent back a page instead of data — usually the latest version isn’t deployed yet.' : 'Unexpected reply from your dashboard.'); }
+    }, function (e) { clearTimeout(timer); throw e.name === 'AbortError' ? new Error('Your dashboard took too long to answer.') : e; });
 }
 
 function showSetup(msg) {
@@ -138,10 +147,11 @@ function load() {
     busy = false;
     if (d.error) { showSetup('Your saved link stopped working. Paste it again.'); return; }
     render(d);
-  }).catch(function () {
+  }).catch(function (err) {
     busy = false;
-    if (DATA) { var f = $('foot'); if (f) f.innerHTML = 'Offline · showing your last update'; }
-    else $('app').innerHTML = '<div class="setup"><h1>Can’t connect</h1><p>Check your internet connection, then tap below.</p><button class="btn" onclick="load()">Try again</button></div>';
+    var why = err && err.message && !/fetch|network/i.test(err.message) ? err.message : 'Check your internet connection.';
+    if (DATA) { var f = $('foot'); if (f) f.innerHTML = 'Couldn’t update · ' + esc(why) + ' · <span data-tap="refresh">try again</span>'; }
+    else $('app').innerHTML = '<div class="setup"><h1>Can’t connect</h1><p>' + esc(why) + '</p><button class="btn" onclick="load()">Try again</button></div>';
   });
 }
 
@@ -237,7 +247,9 @@ function render(d) {
         '<span class="stk">' + (h.streak ? h.streak + 'd' : '–') + '</span></div>';
     }).join('') + '</div></div>';
 
-  html += '<div class="foot" id="foot">Updated ' + new Date(d.generated || Date.now()).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) +
+  var gen = new Date(d.generated || Date.now()), sameDay = gen.toDateString() === new Date().toDateString();
+  html += '<div class="foot" id="foot">Updated ' + (sameDay ? '' : gen.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ', ') +
+    gen.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) +
     ' · <span data-tap="refresh">refresh</span> · <span data-tap="reset">change link</span></div>';
   var keep = {}; document.querySelectorAll('.scroll').forEach(function (el) { keep[el.dataset.k] = el.scrollTop; });
   var oldPager = $('pager'), keepPage = oldPager ? Math.round(oldPager.scrollLeft / oldPager.clientWidth) : 0;
